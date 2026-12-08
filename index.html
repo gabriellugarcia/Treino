@@ -130,6 +130,17 @@
   .today-badge{font-size:.7rem;background:var(--accent);color:var(--on-accent);padding:2px 8px;border-radius:99px;font-weight:700;margin-left:6px;vertical-align:middle}
   .hist-ex{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:.9rem}
   .hist-ex:first-of-type{border-top:0}
+  /* mapa muscular */
+  .treino-card{display:grid;grid-template-columns:1fr 128px;gap:10px;align-items:center}
+  .treino-info{min-width:0}
+  .corpo{width:100%;height:auto;display:block}
+  .corpo .corpo-base{fill:var(--card2)}
+  .corpo .musc-vazio{fill:var(--line)}
+  .corpo text{fill:var(--muted);font-size:11px;font-family:inherit}
+  .corpo g[fill-opacity]{stroke:var(--accent);stroke-opacity:.35;stroke-width:.6}
+  .legenda{display:flex;align-items:center;gap:8px;justify-content:center;font-size:.72rem;color:var(--muted);margin:4px 0}
+  .legenda i{width:90px;height:8px;border-radius:99px;background:linear-gradient(to right,color-mix(in srgb,var(--accent) 47%,transparent),var(--accent))}
+  .corpo-editor{max-width:240px;margin:10px auto 0}
   /* configurações */
   .temas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .tema{border:2px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;background:var(--card2);text-align:left;font-weight:600;font-size:.85rem;color:var(--text)}
@@ -294,19 +305,90 @@ function renderMontar(){
   if(!db.treinos.length){
     h += `<div class="empty">Nenhum treino ainda.<br>Crie seu primeiro treino (ex.: "Treino A – Peito e Tríceps").</div>`;
   }
-  db.treinos.forEach(t=>{
-    h += `<div class="card">
-      <div class="row"><div class="grow"><b>${esc(t.nome)}</b>
-        <div class="muted">${t.exercicios.length} exercício(s)</div></div>
-        <button onclick="editarTreino('${t.id}')">Editar</button></div>
-      <div style="margin-top:8px">${DIAS.map((d,i)=>`<span class="tag ${t.dias.includes(i)?'on':''}">${d}</span>`).join('')}</div>
-      <div style="margin-top:6px">${[...new Set(t.exercicios.map(e=>e.tipo))].map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
+  const n = db.treinos.length;
+  db.treinos.forEach((t,i)=>{
+    const cont = contarGrupos(t.exercicios);
+    h += `<div class="card treino-card">
+      <div class="treino-info">
+        <div class="row" style="gap:4px"><b class="grow">${esc(t.nome)}</b>
+          <button class="icon-btn" title="Subir" onclick="moverTreino(${i},-1)" ${i===0?'disabled':''}>↑</button>
+          <button class="icon-btn" title="Descer" onclick="moverTreino(${i},1)" ${i===n-1?'disabled':''}>↓</button></div>
+        <div class="muted">${t.exercicios.length} exercício(s)</div>
+        <div style="margin-top:6px">${DIAS.map((d,k)=>`<span class="tag ${t.dias.includes(k)?'on':''}">${d}</span>`).join('')}</div>
+        <div style="margin-top:4px">${Object.entries(cont).sort((a,b)=>b[1]-a[1]).map(([g,c])=>`<span class="tag">${esc(g)} ${c}</span>`).join('')}</div>
+        <button style="margin-top:8px" onclick="editarTreino('${t.id}')">Editar</button>
+      </div>
+      <div class="treino-corpo">${corpoSVG(cont)}</div>
     </div>`;
   });
   const freq = new Set(db.treinos.flatMap(t=>t.dias)).size;
-  if(db.treinos.length) h += `<p class="muted" style="text-align:center">Frequência semanal: <b style="color:var(--text)">${freq}x por semana</b></p>`;
+  if(n) h += `<div class="legenda"><span>Menos exercícios</span><i></i><span>Mais exercícios</span></div>
+    <p class="muted" style="text-align:center">Frequência semanal: <b style="color:var(--text)">${freq}x por semana</b></p>`;
   h += `<button class="primary block" onclick="editarTreino()">+ Novo treino</button>`;
   $('#app').innerHTML = h;
+}
+
+function moverTreino(i,d){
+  const a = db.treinos; if(!a[i+d]) return;
+  [a[i],a[i+d]] = [a[i+d],a[i]]; save(); render();
+}
+
+/* ================= Mapa muscular ================= */
+// quantidade de exercícios por grupo (tipos sem músculo, como Cardio, são contados mas não pintados)
+function contarGrupos(exs){
+  const c = {};
+  exs.forEach(e=>{ if(e.tipo) c[e.tipo]=(c[e.tipo]||0)+1; });
+  return c;
+}
+// cor: 0 = sem treino; 1 exercício = fraco … 4 ou mais = forte
+function opacidade(n){ return n ? (0.3 + 0.7*Math.min(n,4)/4).toFixed(2) : 0; }
+
+// formas de cada músculo (figura de 100×200, centro em x=50); espelhar = também do lado direito
+const MUSCULOS = {
+  frente: [
+    ['Ombros', 'e', 27,40,7,6.5], ['Peito', 'p', 'M36 43 Q48 40 49.5 44 L49.5 58 Q41 62 34.5 56 Z'],
+    ['Bíceps', 'e', 23,55,4.6,10], ['Abdômen', 'r', 41,62,18,25,4],
+    ['Pernas', 'e', 40.5,124,7.5,19], ['Panturrilha', 'e', 40,164,4.5,12],
+  ],
+  costas: [
+    ['Ombros', 'e', 27,40,7,6.5], ['Costas', 'p', 'M41 33 L59 33 L56.5 46 L43.5 46 Z', true],
+    ['Costas', 'p', 'M35 45 L49.5 47 L49.5 79 Q40 77 34 64 Z'],
+    ['Tríceps', 'e', 23,55,4.6,10], ['Glúteos', 'e', 42,99,8,8.5],
+    ['Pernas', 'e', 40.5,127,7.5,17], ['Panturrilha', 'e', 40,163,5.5,12.5],
+  ],
+};
+function silhueta(){
+  const lado = x => `
+    <rect x="${x?71:17}" y="37" width="12" height="33" rx="6"/>
+    <rect x="${x?75:14}" y="67" width="11" height="33" rx="5.5"/>
+    <circle cx="${x?81:19.5}" cy="104" r="4"/>
+    <rect x="${x?51.5:32.5}" y="100" width="16" height="48" rx="7.5"/>
+    <rect x="${x?53.5:34.5}" y="145" width="12" height="44" rx="6"/>
+    <ellipse cx="${x?60:40}" cy="192" rx="6" ry="3"/>`;
+  return `<g class="corpo-base">
+    <circle cx="50" cy="15" r="10"/><rect x="45.5" y="23" width="9" height="9" rx="3"/>
+    <path d="M30 35 Q50 29 70 35 L68 90 L70 105 L30 105 L32 90 Z"/>${lado(0)}${lado(1)}</g>`;
+}
+function formaMusculo([, t, ...a], espelho){
+  const tr = espelho ? ' transform="translate(100,0) scale(-1,1)"' : '';
+  if(t==='e') return `<ellipse cx="${a[0]}" cy="${a[1]}" rx="${a[2]}" ry="${a[3]}"${tr}/>`;
+  if(t==='r') return `<rect x="${a[0]}" y="${a[1]}" width="${a[2]}" height="${a[3]}" rx="${a[4]}"${tr}/>`;
+  return `<path d="${a[0]}"${tr}/>`;
+}
+function figura(lado, cont){
+  return silhueta() + MUSCULOS[lado].map(m=>{
+    const n = cont[m[0]]||0, op = opacidade(n);
+    const estilo = n ? `fill="var(--accent)" fill-opacity="${op}"` : `class="musc-vazio"`;
+    const unico = m[1]==='r' || m[3]===true;           // abdômen e trapézio ficam no centro
+    return `<g ${estilo}><title>${m[0]}: ${n} exercício(s)</title>${formaMusculo(m,false)}${unico?'':formaMusculo(m,true)}</g>`;
+  }).join('');
+}
+function corpoSVG(cont){
+  return `<svg class="corpo" viewBox="0 0 210 212" role="img" aria-label="Músculos trabalhados">
+    <g>${figura('frente', cont)}</g>
+    <g transform="translate(110,0)">${figura('costas', cont)}</g>
+    <text x="50" y="210" text-anchor="middle">Frente</text><text x="160" y="210" text-anchor="middle">Costas</text>
+  </svg>`;
 }
 
 let rascunho = null;
@@ -323,6 +405,7 @@ function renderEditor(){
     <input id="tNome" value="${esc(t.nome)}" placeholder="Ex.: Treino A – Peito e Tríceps" oninput="rascunho.nome=this.value">
     <label>Dias da semana (frequência: ${t.dias.length}x)</label>
     <div class="days">${DIAS.map((d,i)=>`<div class="day ${t.dias.includes(i)?'on':''}" onclick="toggleDia(${i})">${d}</div>`).join('')}</div>
+    <div class="corpo-editor" id="corpoEditor">${corpoSVG(contarGrupos(t.exercicios))}</div>
     <h2>Exercícios</h2>`;
   if(!t.exercicios.length) h += `<div class="empty" style="padding:14px">Adicione os exercícios deste treino.</div>`;
   t.exercicios.forEach((e,i)=>{
@@ -334,7 +417,7 @@ function renderEditor(){
         <button class="icon-btn del" title="Remover" onclick="removerEx(${i})">✕</button>
       </div>
       <div class="ex-grid">
-        <div><label>Tipo</label><select onchange="rascunho.exercicios[${i}].tipo=this.value">
+        <div><label>Tipo</label><select onchange="rascunho.exercicios[${i}].tipo=this.value;$('#corpoEditor').innerHTML=corpoSVG(contarGrupos(rascunho.exercicios))">
           ${TIPOS.map(x=>`<option ${x===e.tipo?'selected':''}>${x}</option>`).join('')}</select></div>
         <div><label>Séries</label><input type="number" inputmode="numeric" min="1" value="${e.series}" oninput="rascunho.exercicios[${i}].series=Math.max(1,+this.value||1)"></div>
         <div><label>Reps</label><input inputmode="numeric" value="${esc(e.reps)}" placeholder="12" oninput="rascunho.exercicios[${i}].reps=this.value"></div>

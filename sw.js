@@ -1,6 +1,6 @@
 // Service worker: guarda o app no aparelho para funcionar sem internet.
 // Ao alterar arquivos do app, aumente a versão abaixo.
-const CACHE = 'meutreino-v6';
+const CACHE = 'meutreino-v7';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './nuvem.js', './firebase-config.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
