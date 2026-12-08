@@ -175,7 +175,11 @@ function load(){
   d.config = { ...CONFIG_PADRAO, ...(d.config||{}) };
   return d;
 }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ console.warn('Armazenamento indisponível', e); } }
+function save(){
+  if(!window.__aplicandoRemoto) db.atualizadoEm = Date.now();
+  try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ console.warn('Armazenamento indisponível', e); }
+  if(!window.__aplicandoRemoto) window.nuvemSalvar?.();   // sincronização (nuvem.js)
+}
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = s => document.querySelector(s);
@@ -230,7 +234,7 @@ function aplicarAparencia(){
 function renderConfig(){
   $('#title').textContent = 'Configurações';
   const c = db.config;
-  $('#app').innerHTML = `
+  $('#app').innerHTML = (window.nuvemHTML?.() ?? '') + `
     <h2>Cores do app</h2>
     <div class="temas">${TEMAS.map(t=>`
       <button class="tema ${c.tema===t.id?'on':''}" onclick="setConfig('tema','${t.id}')">
@@ -279,7 +283,7 @@ function apagarHistorico(){
   db.historico = []; save(); render();
 }
 function apagarTudo(){
-  if(!confirm('Apagar TODOS os dados (treinos, histórico, treino em andamento e configurações)? Isso não pode ser desfeito.')) return;
+  if(!confirm('Apagar TODOS os dados (treinos, histórico, treino em andamento e configurações)?' + (window.nuvem?.user ? ' Como você está conectado, os dados da nuvem também serão apagados.' : '') + ' Isso não pode ser desfeito.')) return;
   db = { treinos:[], historico:[], sessao:null, config:{...CONFIG_PADRAO} }; save(); aplicarAparencia(); render();
 }
 
@@ -628,5 +632,6 @@ render = function(){ _render(); atualizarWakeLock(); };
 aplicarAparencia();
 render();
 </script>
+<script type="module" src="nuvem.js"></script>
 </body>
 </html>
