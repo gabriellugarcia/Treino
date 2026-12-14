@@ -130,6 +130,11 @@
   .today-badge{font-size:.7rem;background:var(--accent);color:var(--on-accent);padding:2px 8px;border-radius:99px;font-weight:700;margin-left:6px;vertical-align:middle}
   .hist-ex{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:.9rem}
   .hist-ex:first-of-type{border-top:0}
+  /* histórico por exercício (Praticar) */
+  .hist-mini{font-size:.72rem;color:var(--muted);margin-top:3px;line-height:1.4;display:flex;flex-wrap:wrap;column-gap:10px}
+  .hist-mini b{color:var(--text);font-weight:600}
+  .hist-lista{display:block;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+  .hist-lista span{display:inline-block;min-width:40px}
   /* mapa muscular */
   .treino-card{display:grid;grid-template-columns:1fr 128px;gap:10px;align-items:center}
   .treino-info{min-width:0}
@@ -204,6 +209,25 @@ function fmt(sec){
 function fmtData(ts){
   return new Date(ts).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
 }
+
+/* Histórico de um exercício: [{inicio, series:[{peso,reps}]}], do mais recente ao mais antigo.
+   Procura pelo id do exercício e, se não achar, pelo mesmo nome (ex.: exercício recriado). */
+const normNome = s => String(s||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function historicoExercicio(exId, nome, limite=5){
+  const out = [], n = normNome(nome);
+  for(let i=db.historico.length-1; i>=0 && out.length<limite; i--){
+    const reg = db.historico[i];
+    const e = reg.exercicios.find(x=>x.exId===exId) || reg.exercicios.find(x=>normNome(x.nome)===n);
+    const feitas = e ? e.series.filter(s=>s.feito) : [];
+    if(feitas.length) out.push({ inicio:reg.inicio, series:feitas });
+  }
+  return out;
+}
+function dataCurta(ts){
+  const d = new Date(ts), mesmoAno = d.getFullYear()===new Date().getFullYear();
+  return d.toLocaleDateString('pt-BR', mesmoAno ? {day:'2-digit',month:'2-digit'} : {day:'2-digit',month:'2-digit',year:'2-digit'});
+}
+const kg = v => (v===''||v==null) ? '0' : String(v).replace('.',',');
 
 /* Última carga registrada de um exercício (para pré-preencher) */
 function ultimoRegistro(exId){
@@ -515,7 +539,10 @@ function renderPainel(){
     h += `<div class="card ex-item ${e.finalizado?'done':''}" onclick="abrirEx(${i})">
       <div class="check">${e.finalizado?'✓':i+1}</div>
       <div class="grow"><div class="ex-name"><b>${esc(e.nome)}</b></div>
-        <div class="muted">${esc(e.tipo)} · ${e.series.length}×${esc(e.repsAlvo)} · ${sf}/${e.series.length} séries</div></div>
+        <div class="muted">${esc(e.tipo)} · ${e.series.length}×${esc(e.repsAlvo)} · ${sf}/${e.series.length} séries</div>
+        ${(()=>{ const hs = historicoExercicio(e.exId, e.nome, 3);
+          return hs.length ? `<div class="hist-mini">${hs.map(x=>`<span>${dataCurta(x.inicio)}: <b>${x.series.map(s=>kg(s.peso)).join(' · ')} kg</b></span>`).join('')}</div>` : ''; })()}
+      </div>
       <span class="muted">›</span>
     </div>`;
   });
@@ -535,7 +562,12 @@ function renderExercicio(){
   let h = headerSessao();
   $('#headRight').innerHTML = `<button class="ghost" onclick="voltarPainel()">‹ Painel</button>`;
   h += `<div class="card"><b style="font-size:1.15rem">${esc(e.nome)}</b>
-    <div class="muted">${esc(e.tipo)} · Meta: ${e.series.length} séries × ${esc(e.repsAlvo)} reps</div></div>`;
+    <div class="muted">${esc(e.tipo)} · Meta: ${e.series.length} séries × ${esc(e.repsAlvo)} reps</div>
+    ${(()=>{ const hs = historicoExercicio(e.exId, e.nome, 6);
+      return `<div class="hist-mini hist-lista">${hs.length
+        ? hs.map(x=>`<div><span>${dataCurta(x.inicio)}</span> ${x.series.map(s=>`<b>${kg(s.peso)}kg</b>×${esc(s.reps||0)}`).join(' · ')}</div>`).join('')
+        : 'Primeira vez neste exercício.'}</div>`; })()}
+  </div>`;
 
   h += `<div class="set-cols"><span style="text-align:center">#</span><span>Peso (kg)</span><span>Reps</span><span></span></div>`;
   e.series.forEach((st,k)=>{
