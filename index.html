@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#111418">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Academia">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -44,9 +44,11 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--text);
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
+  /* iPhone, app instalado: compensa a barra de status para não sobrar um vão embaixo do menu */
+  @media (display-mode:standalone){ html{min-height:calc(100% + env(safe-area-inset-top))} }
   body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   header{position:sticky;top:0;z-index:5;background:var(--bg);
-    padding:14px 16px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+    padding:calc(14px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
   header{display:block!important}
   header .head-sub{display:flex;align-items:center;min-height:26px}
   header .head-sub h1{flex:1}
@@ -572,19 +574,18 @@ function renderExercicio(){
 
   h += `<div class="set-cols"><span style="text-align:center">#</span><span>Peso (kg)</span><span>Reps</span><span></span></div>`;
   e.series.forEach((st,k)=>{
-    const ultima = k===e.series.length-1;
     const cls = st.feito ? 'finished' : (k===atual ? 'current' : '');
     const btn = st.feito
       ? `<button class="ghost" onclick="desfazerSerie(${k})" title="Desfazer">↺</button>`
-      : `<button class="primary" onclick="concluirSerie(${k})" ${k!==atual?'disabled':''}>${ultima?'Finalizar exercício':'✓ Concluir'}</button>`;
+      : `<button class="primary" onclick="concluirSerie(${k})" ${k!==atual?'disabled':''}>✓ Concluir</button>`;
     h += `<div class="set-row ${cls}">
       <span class="n">${st.feito?'✓':k+1}</span>
       <input type="number" inputmode="decimal" step="0.5" value="${esc(st.peso)}" placeholder="kg" aria-label="Peso série ${k+1}" oninput="setVal(${k},'peso',this.value)">
       <input type="number" inputmode="numeric" value="${esc(st.reps)}" placeholder="reps" aria-label="Repetições série ${k+1}" oninput="setVal(${k},'reps',this.value)">
       ${btn}
     </div>`;
-    // intervalo entre séries
-    if(!ultima){
+    // descanso depois de cada série, inclusive a última
+    {
       const d = s.descanso && s.descanso.ex===i && s.descanso.serie===k ? s.descanso : null;
       h += d
         ? `<div class="rest-row running">
@@ -593,10 +594,11 @@ function renderExercicio(){
              <button onclick="pararDescanso()">Parar</button></div>`
         : st.descanso!=null
           ? `<div class="rest-row"><span class="muted">⏱ Descansou ${fmt(st.descanso)}</span></div>`
-          : `<div class="rest-row"><button class="warn" onclick="iniciarDescanso(${k})" ${e.finalizado?'disabled':''}>⏱ Iniciar descanso</button></div>`;
+          : `<div class="rest-row"><button class="warn" onclick="iniciarDescanso(${k})" ${e.finalizado || (atual!==-1 && k>atual) ? 'disabled' : ''}>⏱ Iniciar descanso</button></div>`;
     }
   });
   if(e.finalizado) h += `<button class="block" onclick="voltarPainel()">Voltar ao painel</button>`;
+  else h += `<button class="primary block" onclick="finalizarExercicio()" ${atual!==-1?'disabled':''}>Finalizar exercício</button>`;
   $('#app').innerHTML = h;
 }
 
@@ -608,12 +610,14 @@ function concluirSerie(k){
   e.series[k].feito = true;
   // propaga o peso para a próxima série se estiver vazia
   if(e.series[k+1] && e.series[k+1].peso==='') e.series[k+1].peso = e.series[k].peso;
-  if(k===e.series.length-1){
-    e.finalizado = true; save();
-    ui.exAberto=null; render();       // volta para o painel
-    return;
-  }
   save(); render();
+}
+function finalizarExercicio(){
+  const e=db.sessao.exercicios[ui.exAberto];
+  if(e.series.some(x=>!x.feito)) return;
+  encerrarDescanso();                 // registra o descanso da última série
+  e.finalizado = true; save();
+  ui.exAberto=null; render();         // volta para o painel
 }
 function desfazerSerie(k){
   const s=db.sessao, e=s.exercicios[ui.exAberto];
@@ -622,7 +626,7 @@ function desfazerSerie(k){
   e.finalizado=false; save(); render();
 }
 
-/* Descanso: cronômetro progressivo a partir de 0 até iniciar a próxima série */
+/* Descanso: cronômetro progressivo a partir de 0 até concluir a próxima série ou finalizar o exercício */
 function iniciarDescanso(k){
   const s=db.sessao, e=s.exercicios[ui.exAberto];
   encerrarDescanso();
@@ -643,6 +647,7 @@ function finalizarTreino(){
   const s=db.sessao;
   const pend = s.exercicios.filter(e=>!e.finalizado).length;
   if(pend && !confirm(`Ainda há ${pend} exercício(s) não finalizado(s). Finalizar o treino mesmo assim?`)) return;
+  encerrarDescanso();
   const fim = Date.now();
   db.historico.push({ id:s.id, treinoId:s.treinoId, treinoNome:s.treinoNome, inicio:s.inicio, fim,
     duracao:Math.round((fim-s.inicio)/1000),
