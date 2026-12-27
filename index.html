@@ -18,14 +18,14 @@
     --text:#e9edf1; --muted:#8d98a5; --accent:#3ddc84; --accent2:#2fb56b;
     --warn:#ffb020; --danger:#ff5d5d; --radius:14px;
     --on-accent:#06210f; --on-warn:#2a1a00; --nav:#0c0f12; --brand1:var(--text); --brand2:var(--accent);
-    --stripe:none;
+    --stripe:none; --cardio:#4da3ff; --on-cardio:#03182e;
   }
   /* Tema Tricolor São Paulo (escuro): vermelho, branco e preto */
   :root[data-tema="spfc"]{
     --bg:#0a0a0a; --card:#151515; --card2:#222; --line:#333;
     --text:#fff; --muted:#a9a9a9; --accent:#e30613; --accent2:#b8050f;
     --warn:#fff; --on-warn:#111; --danger:#ff6b6b; --on-accent:#fff; --nav:#000;
-    --brand1:#fff; --brand2:#e30613;
+    --brand1:#fff; --brand2:#e30613; --cardio:#1f6fd6; --on-cardio:#fff;
     --stripe:linear-gradient(to bottom,#e30613 0 33.3%,#fff 33.3% 66.6%,#000 66.6%);
   }
   /* Tema Tricolor São Paulo (claro) */
@@ -33,14 +33,14 @@
     --bg:#f4f4f4; --card:#fff; --card2:#ececec; --line:#d6d6d6;
     --text:#111; --muted:#666; --accent:#d10a11; --accent2:#a8070d;
     --warn:#111; --on-warn:#fff; --danger:#c40000; --on-accent:#fff; --nav:#111;
-    --brand1:#111; --brand2:#d10a11;
+    --brand1:#111; --brand2:#d10a11; --cardio:#1769c2; --on-cardio:#fff;
     --stripe:linear-gradient(to bottom,#d10a11 0 33.3%,#fff 33.3% 66.6%,#111 66.6%);
   }
   :root[data-tema="spfc-claro"] nav button{color:#aaa}
   :root[data-tema="spfc-claro"] nav button.active{color:#fff}
   :root[data-tema="spfc-claro"] nav{border-top:3px solid var(--accent)}
   /* Tema Azul */
-  :root[data-tema="azul"]{ --accent:#4da3ff; --accent2:#2f7fd6; --on-accent:#03182e; --brand2:#4da3ff; }
+  :root[data-tema="azul"]{ --accent:#4da3ff; --accent2:#2f7fd6; --on-accent:#03182e; --brand2:#4da3ff; --cardio:#ff9f43; --on-cardio:#2a1400; }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--text);
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
@@ -137,6 +137,32 @@
   .hist-mini b{color:var(--text);font-weight:600}
   .hist-lista{display:block;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
   .hist-lista span{display:inline-block;min-width:40px}
+  /* cardio */
+  .atividades{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .atividades button{padding:8px 2px;font-size:.78rem;border:2px solid transparent}
+  .atividades button.on{border-color:var(--cardio)}
+  .atividades span{display:block;font-size:1.6rem}
+  .tag.cardio{background:color-mix(in srgb,var(--cardio) 22%,transparent);color:var(--text)}
+  .cardio-tela{text-align:center;padding:18px 12px}
+  .cardio-tela .clock{font-size:3rem}
+  .cardio-emoji{font-size:2.6rem;line-height:1.2}
+  .hist-cardio{display:block;font-size:.85rem;line-height:1.7}
+  /* calendário */
+  .cal table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0}
+  .cal th{font-size:.7rem;color:var(--muted);font-weight:600;padding:4px 0}
+  .cal td{text-align:center;padding:2px 0}
+  .cal-mes{text-align:center}
+  .cal-mes::first-letter{text-transform:uppercase}
+  .cal-nav{font-size:1.4rem;padding:6px 14px}
+  .cal-dia{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:.88rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .cal-dia.forca{background:var(--accent);color:var(--on-accent);font-weight:700}
+  .cal-dia.cardio{background:var(--cardio);color:var(--on-cardio);font-weight:700;border-radius:8px}
+  .cal-dia.ambos{background:linear-gradient(135deg,var(--accent) 50%,var(--cardio) 50%);color:var(--on-accent);font-weight:700;border-radius:50% 8px 8px 8px}
+  .cal-dia.hoje{outline:2px solid var(--text);outline-offset:1px}
+  .cal-leg{display:flex;justify-content:center;gap:14px;font-size:.75rem;color:var(--muted);margin:6px 0 4px}
+  .cal-leg span{display:flex;align-items:center;gap:5px}
+  .cal-leg i{width:14px;height:14px}
+  .cal-leg i:not(.forca){border-radius:4px}
   /* mapa muscular */
   .treino-card{display:grid;grid-template-columns:1fr 128px;gap:10px;align-items:center}
   .treino-info{min-width:0}
@@ -242,10 +268,10 @@ function ultimoRegistro(exId){
 
 /* ================= Estado de UI ================= */
 let tab = db.sessao ? 'praticar' : 'montar';
-let ui = { exAberto:null };   // índice do exercício aberto na sessão
+let ui = { exAberto:null, cardio:null, mes:null };   // exercício aberto na sessão; cardio escolhido e ainda não iniciado; mês do calendário
 let tick = null;
 
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{ tab=b.dataset.tab; ui.exAberto=null; render(); });
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{ tab=b.dataset.tab; ui.exAberto=null; ui.cardio=null; ui.mes=null; render(); });
 
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
@@ -324,6 +350,102 @@ function apagarTudo(){
   db = { treinos:[], historico:[], sessao:null, config:{...CONFIG_PADRAO} }; save(); aplicarAparencia(); render();
 }
 
+/* ================= CARDIO ================= */
+const ATIVIDADES = [
+  { id:'Bicicleta', emoji:'🚴' }, { id:'Corrida', emoji:'🏃' },
+  { id:'Caminhada', emoji:'🚶' }, { id:'Natação', emoji:'🏊' },
+];
+const ehCardio = x => x?.modo==='cardio';
+const emojiCardio = a => ATIVIDADES.find(x=>x.id===a)?.emoji || '🏃';
+const emMetros = a => a==='Natação';       // natação em metros; o resto em km (o registro guarda sempre km)
+const num = (v,casas=2) => v.toLocaleString('pt-BR',{maximumFractionDigits:casas});
+function fmtDist(x){ return !x.distancia ? '' : emMetros(x.atividade) ? `${num(x.distancia*1000,0)} m` : `${num(x.distancia)} km`; }
+function fmtRitmo(x){
+  if(!x.distancia || !x.duracao) return '';
+  if(x.atividade==='Bicicleta') return `${num(x.distancia/(x.duracao/3600),1)} km/h`;
+  if(emMetros(x.atividade)) return `${fmt(Math.round(x.duracao/(x.distancia*10)))} /100 m`;
+  return `${fmt(Math.round(x.duracao/x.distancia))} /km`;
+}
+const resumoCardio = x => [fmt(x.duracao), fmtDist(x), fmtRitmo(x)].filter(Boolean).join(' · ');
+const ultimosCardios = (treinoId,n) => db.historico.filter(x=>ehCardio(x) && x.treinoId===treinoId).slice(-n).reverse();
+
+/* --- montar --- */
+function novoCardio(){
+  rascunho = { id:uid(), nome:'', modo:'cardio', atividade:ATIVIDADES[0].id, dias:[], exercicios:[] };
+  renderEditorCardio();
+}
+function renderEditorCardio(){
+  const t = rascunho, existe = db.treinos.some(x=>x.id===t.id);
+  $('#title').textContent = existe ? 'Editar cardio' : 'Novo cardio';
+  $('#headRight').innerHTML = `<button class="ghost" onclick="render()">Cancelar</button>`;
+  $('#app').innerHTML = `<label>Atividade</label>
+    <div class="atividades">${ATIVIDADES.map(a=>`<button class="${a.id===t.atividade?'on':''}" aria-pressed="${a.id===t.atividade}"
+      onclick="rascunho.atividade='${a.id}';renderEditorCardio()"><span>${a.emoji}</span>${a.id}</button>`).join('')}</div>
+    <label for="tNome">Nome (opcional)</label>
+    <input id="tNome" value="${esc(t.nome)}" maxlength="40" placeholder="${esc(t.atividade)}" oninput="rascunho.nome=this.value">
+    <div style="height:14px"></div>
+    <button class="primary block" onclick="salvarCardio()">Salvar cardio</button>
+    ${existe?'<div style="height:12px"></div><button class="danger block" onclick="excluirTreino()">Excluir cardio</button>':''}`;
+}
+function salvarCardio(){
+  const t = rascunho; t.nome = t.nome.trim() || t.atividade;
+  const i = db.treinos.findIndex(x=>x.id===t.id);
+  i>=0 ? db.treinos[i]=t : db.treinos.push(t);
+  save(); render();
+}
+
+/* --- praticar --- */
+function abrirCardio(id){ ui.cardio=id; render(); }
+function renderCardio(){
+  const s = db.sessao, t = s || db.treinos.find(x=>x.id===ui.cardio);
+  if(!t){ ui.cardio=null; return renderEscolha(); }
+  const nome = s ? s.treinoNome : t.nome, ult = ultimosCardios(s ? s.treinoId : t.id, 5);
+  $('#title').textContent = nome;
+  if(!s) $('#headRight').innerHTML = `<button class="ghost" onclick="ui.cardio=null;render()">‹ Voltar</button>`;
+  $('#app').innerHTML = `<div class="card cardio-tela">
+      <div class="cardio-emoji">${emojiCardio(t.atividade)}</div>
+      <div class="muted">${esc(t.atividade)}</div>
+      <div class="clock" ${s?'id="clkTotal"':''}>${s?fmt((Date.now()-s.inicio)/1000):'00:00'}</div>
+      <div class="muted">${s?`Iniciado às ${new Date(s.inicio).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`:'O tempo começa a contar quando você tocar em Iniciar.'}</div>
+    </div>
+    ${s ? `<button class="primary block" onclick="pedirDadosCardio()">Finalizar treino</button>
+           <div style="height:10px"></div><button class="danger block" onclick="cancelarTreino()">Cancelar treino</button>`
+        : `<button class="primary block" onclick="iniciarCardio()">Iniciar treino</button>`}
+    ${ult.length?`<h2>Últimas vezes</h2><div class="card hist-mini hist-cardio">${ult.map(x=>`<div>${dataCurta(x.inicio)} <b>${resumoCardio(x)}</b></div>`).join('')}</div>`:''}`;
+}
+function iniciarCardio(){
+  const t = db.treinos.find(x=>x.id===ui.cardio); if(!t || db.sessao) return render();
+  db.sessao = { id:uid(), treinoId:t.id, treinoNome:t.nome, modo:'cardio', atividade:t.atividade, inicio:Date.now(), exercicios:[], descanso:null };
+  ui.cardio=null; save(); render();
+}
+// ao finalizar: confirma/ajusta o tempo e pede a distância. O treino só termina ao salvar.
+function pedirDadosCardio(){
+  const s = db.sessao; if(!s) return;
+  const seg = Math.max(0,Math.round((Date.now()-s.inicio)/1000)), m = emMetros(s.atividade);
+  const campo = (id,rot,v) => `<div><label for="${id}">${rot}</label><input id="${id}" type="number" inputmode="numeric" min="0" value="${v}"></div>`;
+  modal(`<h3>Finalizar ${esc(s.treinoNome)}</h3>
+    <p class="muted" style="margin:0">Confira o tempo e informe a distância.</p>
+    <div class="grid3">${campo('cdH','Horas',Math.floor(seg/3600))}${campo('cdM','Minutos',Math.floor(seg%3600/60))}${campo('cdS','Segundos',seg%60)}</div>
+    <label for="cdDist">Distância (${m?'metros':'km'}) – opcional</label>
+    <input id="cdDist" inputmode="decimal" autocomplete="off" placeholder="${m?'Ex.: 1000':'Ex.: 5,2'}">
+    <p id="cdErro" role="alert" style="color:var(--danger);font-size:.85rem;margin:8px 0 0"></p>
+    <button class="primary block" style="margin-top:10px" onclick="salvarSessaoCardio()">Salvar treino</button>
+    <button class="ghost block" onclick="fecharModal()">Continuar treinando</button>`);
+}
+function salvarSessaoCardio(){
+  const s = db.sessao; if(!ehCardio(s)){ fecharModal(); return render(); }
+  const n = id => Number($(id).value||0), erro = t => { $('#cdErro').textContent = t; };
+  const h=n('#cdH'), mi=n('#cdM'), sg=n('#cdS'), duracao = Math.round(h*3600+mi*60+sg);
+  if(![h,mi,sg].every(v=>Number.isFinite(v)&&v>=0) || duracao<=0) return erro('Informe um tempo maior que zero.');
+  const txt = $('#cdDist').value.trim(), metros = emMetros(s.atividade);
+  // aceita "5,2" e "5.2"; em metros, "1.500" é mil e quinhentos
+  const d = txt ? Number(metros ? txt.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.') : txt.replace(',','.')) : 0;
+  if(!Number.isFinite(d) || d<0) return erro('Distância inválida. Use só números, por exemplo '+(metros?'1000.':'5,2.'));
+  db.historico.push({ id:s.id, treinoId:s.treinoId, treinoNome:s.treinoNome, modo:'cardio', atividade:s.atividade,
+    inicio:s.inicio, fim:s.inicio+duracao*1000, duracao, distancia: metros ? d/1000 : d, exercicios:[] });
+  db.sessao=null; save(); fecharModal(); ui.mes=null; tab='historico'; render();
+}
+
 /* ================= MONTAR ================= */
 function renderMontar(){
   $('#title').textContent = 'Montar treino';
@@ -334,12 +456,19 @@ function renderMontar(){
   }
   const n = db.treinos.length;
   db.treinos.forEach((t,i)=>{
+    const setas = `<button class="icon-btn" title="Subir" onclick="moverTreino(${i},-1)" ${i===0?'disabled':''}>↑</button>
+          <button class="icon-btn" title="Descer" onclick="moverTreino(${i},1)" ${i===n-1?'disabled':''}>↓</button>`;
+    if(ehCardio(t)){
+      h += `<div class="card row"><span style="font-size:1.6rem">${emojiCardio(t.atividade)}</span>
+        <div class="grow"><b>${esc(t.nome)}</b><div><span class="tag cardio">Cardio · ${esc(t.atividade)}</span></div></div>
+        <div>${setas}</div><button onclick="editarTreino('${t.id}')">Editar</button></div>`;
+      return;
+    }
     const cont = contarGrupos(t.exercicios);
     h += `<div class="card treino-card">
       <div class="treino-info">
         <div class="row" style="gap:4px"><b class="grow">${esc(t.nome)}</b>
-          <button class="icon-btn" title="Subir" onclick="moverTreino(${i},-1)" ${i===0?'disabled':''}>↑</button>
-          <button class="icon-btn" title="Descer" onclick="moverTreino(${i},1)" ${i===n-1?'disabled':''}>↓</button></div>
+          ${setas}</div>
         <div class="muted">${t.exercicios.length} exercício(s)</div>
         <div style="margin-top:6px">${DIAS.map((d,k)=>`<span class="tag ${t.dias.includes(k)?'on':''}">${d}</span>`).join('')}</div>
         <div style="margin-top:4px">${Object.entries(cont).sort((a,b)=>b[1]-a[1]).map(([g,c])=>`<span class="tag">${esc(g)} ${c}</span>`).join('')}</div>
@@ -349,9 +478,10 @@ function renderMontar(){
     </div>`;
   });
   const freq = new Set(db.treinos.flatMap(t=>t.dias)).size;
-  if(n) h += `<div class="legenda"><span>Menos exercícios</span><i></i><span>Mais exercícios</span></div>
+  if(db.treinos.some(t=>!ehCardio(t))) h += `<div class="legenda"><span>Menos exercícios</span><i></i><span>Mais exercícios</span></div>
     <p class="muted" style="text-align:center">Frequência semanal: <b style="color:var(--text)">${freq}x por semana</b></p>`;
-  h += `<button class="primary block" onclick="editarTreino()">+ Novo treino</button>`;
+  h += `<button class="primary block" onclick="editarTreino()">+ Novo treino</button>
+    <div style="height:10px"></div><button class="block" onclick="novoCardio()">+ Novo cardio</button>`;
   $('#app').innerHTML = h;
 }
 
@@ -422,7 +552,7 @@ let rascunho = null;
 function editarTreino(id){
   const t = db.treinos.find(x=>x.id===id);
   rascunho = t ? JSON.parse(JSON.stringify(t)) : { id:uid(), nome:'', dias:[], exercicios:[] };
-  renderEditor();
+  ehCardio(rascunho) ? renderEditorCardio() : renderEditor();
 }
 function renderEditor(){
   const t = rascunho;
@@ -480,6 +610,7 @@ function excluirTreino(){
 /* ================= PRATICAR ================= */
 function renderPraticar(){
   const s = db.sessao;
+  if(ehCardio(s) || (!s && ui.cardio)) return renderCardio();
   if(!s) return renderEscolha();
   if(ui.exAberto!==null) return renderExercicio();
   renderPainel();
@@ -496,6 +627,13 @@ function renderEscolha(){
   const ord = [...db.treinos].sort((a,b)=>(b.dias.includes(hoje))-(a.dias.includes(hoje)));
   let h = `<p class="muted">Hoje é <b style="color:var(--text)">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'})}</b>. Escolha o treino:</p>`;
   ord.forEach(t=>{
+    if(ehCardio(t)){
+      const u = ultimosCardios(t.id,1)[0];
+      h += `<div class="card row"><span style="font-size:1.6rem">${emojiCardio(t.atividade)}</span>
+        <div class="grow"><b>${esc(t.nome)}</b><div class="muted">${u?`Última: ${dataCurta(u.inicio)} · ${resumoCardio(u)}`:'Cardio'}</div></div>
+        <button class="primary" onclick="abrirCardio('${t.id}')">Praticar</button></div>`;
+      return;
+    }
     h += `<div class="card">
       <div class="row"><div class="grow"><b>${esc(t.nome)}</b>${t.dias.includes(hoje)?'<span class="today-badge">HOJE</span>':''}
         <div class="muted">${t.exercicios.length} exercícios · ${t.exercicios.reduce((a,e)=>a+e.series,0)} séries</div></div>
@@ -669,21 +807,62 @@ function cancelarTreino(){
   db.sessao=null; save(); render();
 }
 
+/* ================= CALENDÁRIO ================= */
+// um treino de musculação com exercício do tipo Cardio concluído conta nos dois
+function tiposDoRegistro(x){
+  if(ehCardio(x)) return { cardio:true, forca:false };
+  const feitos = x.exercicios.filter(e=>e.series.some(s=>s.feito)), cardio = feitos.some(e=>e.tipo==='Cardio');
+  return { cardio, forca: !cardio || feitos.some(e=>e.tipo!=='Cardio') };
+}
+function calendarioHTML(){
+  const hoje = new Date(), ref = ui.mes || { a:hoje.getFullYear(), m:hoje.getMonth() };
+  const ehMesAtual = ref.a===hoje.getFullYear() && ref.m===hoje.getMonth();
+  const dias = {};
+  db.historico.forEach(x=>{
+    const d = new Date(x.inicio); if(d.getFullYear()!==ref.a || d.getMonth()!==ref.m) return;
+    const t = tiposDoRegistro(x), c = dias[d.getDate()] ??= { cardio:false, forca:false };
+    c.cardio ||= t.cardio; c.forca ||= t.forca;
+  });
+  const total = new Date(ref.a, ref.m+1, 0).getDate(), vazios = new Date(ref.a, ref.m, 1).getDay();
+  const cel = Array(vazios).fill('<td></td>');
+  for(let d=1; d<=total; d++){
+    const c = dias[d], cls = !c ? '' : c.cardio&&c.forca ? 'ambos' : c.cardio ? 'cardio' : 'forca';
+    const txt = { ambos:'musculação e cardio', cardio:'cardio', forca:'musculação' }[cls];
+    const ehHoje = ehMesAtual && d===hoje.getDate();
+    cel.push(`<td><span class="cal-dia ${cls} ${ehHoje?'hoje':''}" ${ehHoje?'aria-current="date"':''} ${txt?`title="${txt}" aria-label="${d}, ${txt}"`:''}>${d}</span></td>`);
+  }
+  while(cel.length%7) cel.push('<td></td>');
+  let linhas = ''; for(let i=0;i<cel.length;i+=7) linhas += `<tr>${cel.slice(i,i+7).join('')}</tr>`;
+  const n = Object.keys(dias).length;
+  return `<div class="card cal">
+    <div class="row"><button class="icon-btn cal-nav" aria-label="Mês anterior" onclick="mudarMes(-1)">‹</button>
+      <b class="grow cal-mes">${new Date(ref.a,ref.m,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</b>
+      <button class="icon-btn cal-nav" aria-label="Próximo mês" onclick="mudarMes(1)" ${ehMesAtual?'disabled':''}>›</button></div>
+    <table><thead><tr>${DIAS.map(d=>`<th>${d}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table>
+    <div class="cal-leg"><span><i class="cal-dia forca"></i>Musculação</span><span><i class="cal-dia cardio"></i>Cardio</span><span><i class="cal-dia ambos"></i>Os dois</span></div>
+    <div class="muted" style="text-align:center">${n===0?'Nenhum dia com atividade neste mês':n===1?'1 dia com atividade':`${n} dias com atividade`}</div>
+  </div>`;
+}
+function mudarMes(d){
+  const h = new Date(), r = ui.mes || { a:h.getFullYear(), m:h.getMonth() }, x = new Date(r.a, r.m+d, 1);
+  ui.mes = { a:x.getFullYear(), m:x.getMonth() }; render();
+}
+
 /* ================= HISTÓRICO ================= */
 function renderHistorico(){
   $('#title').textContent = 'Histórico';
   const H = [...db.historico].reverse();
-  if(!H.length){ $('#app').innerHTML = `<div class="empty">Nenhum treino registrado ainda.</div>`; return; }
+  if(!H.length){ $('#app').innerHTML = calendarioHTML() + `<div class="empty">Nenhum treino registrado ainda.</div>`; return; }
   const semana = Date.now()-7*864e5;
   const nSem = db.historico.filter(x=>x.inicio>=semana).length;
   const media = Math.round(db.historico.reduce((a,x)=>a+x.duracao,0)/db.historico.length);
-  let h = `<div class="grid3" style="margin-bottom:6px">
+  let h = calendarioHTML() + `<div class="grid3" style="margin-bottom:6px">
     <div class="card stat"><b>${db.historico.length}</b><span class="muted">Treinos</span></div>
     <div class="card stat"><b>${nSem}</b><span class="muted">Últ. 7 dias</span></div>
     <div class="card stat"><b>${fmt(media)}</b><span class="muted">Duração média</span></div></div>`;
   H.forEach(x=>{
     h += `<div class="card">
-      <div class="row"><div class="grow"><b>${esc(x.treinoNome)}</b><div class="muted">${fmtData(x.inicio)} · ${new Date(x.inicio).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</div></div>
+      <div class="row"><div class="grow"><b>${ehCardio(x)?emojiCardio(x.atividade)+' ':''}${esc(x.treinoNome)}</b>${ehCardio(x)?`<div><span class="tag cardio">Cardio</span> ${[fmtDist(x),fmtRitmo(x)].filter(Boolean).join(' · ')}</div>`:''}<div class="muted">${fmtData(x.inicio)} · ${new Date(x.inicio).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</div></div>
         <div style="text-align:right"><b>${fmt(x.duracao)}</b><div class="muted">duração</div></div></div>
       <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Detalhes</summary>
         ${x.exercicios.map(e=>`<div class="hist-ex"><span>${esc(e.nome)}</span><span class="muted">${
