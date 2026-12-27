@@ -327,6 +327,7 @@ function renderMontar(){
   $('#title').textContent = 'Montar treino';
   let h = '';
   if(!db.treinos.length){
+    h += window.nuvemConvite?.() ?? '';
     h += `<div class="empty">Nenhum treino ainda.<br>Crie seu primeiro treino (ex.: "Treino A – Peito e Tríceps").</div>`;
   }
   const n = db.treinos.length;
@@ -486,7 +487,7 @@ function renderEscolha(){
   $('#title').textContent = 'Praticar';
   const hoje = new Date().getDay();
   if(!db.treinos.length){
-    $('#app').innerHTML = `<div class="empty">Você ainda não montou nenhum treino.<br><br>
+    $('#app').innerHTML = (window.nuvemConvite?.() ?? '') + `<div class="empty">Você ainda não montou nenhum treino.<br><br>
       <button class="primary" onclick="tab='montar';render()">Montar treino</button></div>`;
     return;
   }

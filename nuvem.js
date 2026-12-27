@@ -16,6 +16,9 @@ let cancelar = [];            // listeners ativos
 let histSincronizado = new Set();
 let timerEnvio = null;
 let renderPendente = false;
+let mesclado = false;         // a junção inicial com a nuvem terminou?
+let juntando = false, timerJuncao = null, sessaoLogin = 0;
+const CHAVE_UID = 'meutreino.syncUid';
 
 /* ---------- utilidades ---------- */
 const limpo = o => JSON.parse(JSON.stringify(o ?? null));   // remove undefined (o Firestore não aceita)
@@ -23,7 +26,7 @@ const ERROS = {
   'auth/invalid-credential': 'E-mail ou senha incorretos.',
   'auth/wrong-password': 'E-mail ou senha incorretos.',
   'auth/user-not-found': 'Não existe conta com esse e-mail.',
-  'auth/email-already-in-use': 'Já existe uma conta com esse e-mail. Use "Entrar".',
+  'auth/email-already-in-use': 'Já existe uma conta com esse e-mail. Use "Entrar" ou "Entrar com Google".',
   'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
   'auth/invalid-email': 'E-mail inválido.',
   'auth/missing-password': 'Digite a senha.',
@@ -50,6 +53,8 @@ document.addEventListener('focusout', () => setTimeout(() => {
 }, 300));
 
 function atualizarUI(){
+  const mostraAviso = tab !== 'config' && !db.treinos.length && !db.sessao;   // telas vazias exibem o convite de login
+  if (mostraAviso) return renderSeguro();
   if (tab !== 'config') return;
   if (campoEmFoco()) {
     const el = document.getElementById('nuvemStatus'); if (el) el.innerHTML = textoStatus();
@@ -64,7 +69,8 @@ function textoStatus(){
     'nao-configurado': 'Sincronização não configurada.',
     'carregando': 'Carregando…',
     'sem-sdk': '⚠️ Sem internet para carregar a sincronização. Os dados continuam salvos neste aparelho.',
-    'desligado': 'Entre para guardar seus treinos na nuvem e usar em vários aparelhos.',
+    'desligado': 'Entre para guardar seus treinos na nuvem e usar em vários aparelhos. Faça isso antes de adicionar o app à Tela de Início: no iPhone, o app instalado começa vazio.',
+    'aguardando': '⏳ Não consegui falar com a nuvem. Seus dados continuam neste aparelho e vou tentar de novo.',
     'sincronizando': '🔄 Sincronizando…',
     'pendente': '⏳ Alterações salvas no aparelho, aguardando internet para enviar.',
     'ok': '✅ Tudo sincronizado.',
@@ -93,6 +99,18 @@ window.nuvemHTML = function(){
   }
   if (nuvem.erro) h += `<p style="color:var(--danger);font-size:.85rem;margin:8px 0 0">${esc(nuvem.erro)}</p>`;
   return h + `</div>`;
+};
+
+/* convite mostrado em Montar e Praticar quando não há nenhum treino */
+window.nuvemConvite = function(){
+  const erro = nuvem.erro ? `<p style="color:var(--danger);font-size:.85rem;margin:8px 0 0">${esc(nuvem.erro)}</p>` : '';
+  if (nuvem.user && ['sincronizando', 'aguardando'].includes(nuvem.status))
+    return `<div class="card" style="text-align:center"><p class="muted" style="margin:0">${nuvem.status === 'sincronizando' ? '🔄 Buscando seus treinos…' : textoStatus()}</p>${erro}</div>`;
+  if (nuvem.status !== 'desligado') return '';
+  return `<div class="card" style="text-align:center"><b>Já tem treinos salvos?</b>
+    <p class="muted" style="margin:4px 0 10px">Entre na sua conta para recuperar treinos, histórico e configurações.</p>
+    <button class="primary block" onclick="nuvemEntrarGoogle()">Entrar com Google</button>
+    <button class="ghost" style="margin-top:6px" onclick="tab='config';render()">Outras opções</button>${erro}</div>`;
 };
 
 /* ---------- inicialização ---------- */
@@ -152,26 +170,52 @@ async function iniciar(){
 }
 
 function desconectar(){
-  cancelar.forEach(f => f()); cancelar = [];
+  pararDeEscutar();
+  refPrincipal = colHistorico = null;
   nuvem.user = null; nuvem.status = 'desligado';
   atualizarUI();
 }
 
 /* ---------- conexão: junta dados locais e da nuvem, depois escuta mudanças ---------- */
+// Regra de segurança: enquanto a junção inicial não terminar (mesclado = false), nada é
+// enviado e nenhuma mudança da nuvem é aplicada. Assim uma falha de internet no login
+// não apaga os dados do aparelho nem sobrescreve a nuvem com um app vazio.
 async function conectar(u){
+  pararDeEscutar();
   nuvem.user = u; nuvem.status = 'sincronizando'; nuvem.erro = ''; atualizarUI();
   refPrincipal = F.doc(fs, 'usuarios', u.uid, 'dados', 'principal');
   colHistorico = F.collection(fs, 'usuarios', u.uid, 'historico');
+  await juntar();
+}
+function pararDeEscutar(){
+  sessaoLogin++; mesclado = false; juntando = false;
+  clearTimeout(timerJuncao); clearTimeout(timerEnvio); timerEnvio = null;
+  cancelar.forEach(f => f()); cancelar = [];
+}
+function lerUidAnterior(){ try { return localStorage.getItem(CHAVE_UID); } catch (e) { return null; } }
 
+async function juntar(){
+  if (mesclado || juntando || !nuvem.user) return;
+  juntando = true; clearTimeout(timerJuncao);
+  const minha = sessaoLogin, uid = nuvem.user.uid;
+  const conhecido = lerUidAnterior() === uid;    // este aparelho já sincronizou com esta conta
   try {
-    const [snap, hs] = await Promise.all([F.getDoc(refPrincipal), F.getDocs(colHistorico)]);
-    // treinos/config/sessão: a nuvem manda, mas treinos que só existem aqui são mantidos
+    // primeiro login: só confia na resposta do servidor (o cache vazio pareceria "sem dados")
+    const [snap, hs] = await Promise.all(conhecido
+      ? [F.getDoc(refPrincipal), F.getDocs(colHistorico)]
+      : [F.getDocFromServer(refPrincipal), F.getDocsFromServer(colHistorico)]);
+    if (minha !== sessaoLogin) return;
     if (snap.exists()) {
-      const r = snap.data();
-      const idsNuvem = new Set((r.treinos || []).map(t => t.id));
-      db.treinos = [...(r.treinos || []), ...db.treinos.filter(t => !idsNuvem.has(t.id))];
-      db.config = { ...CONFIG_PADRAO, ...(r.config || {}) };
-      db.sessao = db.sessao || r.sessao || null;
+      const r = snap.data(), daNuvem = r.treinos || [];
+      // a nuvem manda, a não ser que este aparelho tenha mudanças mais novas que ainda não subiram
+      const localMaisNovo = conhecido && (db.atualizadoEm || 0) > (r.atualizadoEm || 0);
+      const [base, extra] = localMaisNovo ? [db.treinos, daNuvem] : [daNuvem, db.treinos];
+      const ids = new Set(base.map(t => t.id));
+      db.treinos = [...base, ...extra.filter(t => !ids.has(t.id))];
+      if (!localMaisNovo) {
+        db.config = { ...CONFIG_PADRAO, ...(r.config || {}) };
+        db.sessao = db.sessao || r.sessao || null;
+      }
     }
     // histórico: união dos dois lados
     const nuvemHist = new Map(hs.docs.map(d => [d.id, d.data()]));
@@ -179,11 +223,24 @@ async function conectar(u){
     db.historico = [...nuvemHist.values(), ...soLocal].sort((a, b) => a.inicio - b.inicio);
     histSincronizado = new Set(nuvemHist.keys());
 
-    salvarLocal(); aplicarAparencia(); renderSeguro();
     db.atualizadoEm = Date.now();
+    mesclado = true; nuvem.erro = '';
+    try { localStorage.setItem(CHAVE_UID, uid); } catch (e) {}
+    salvarLocal(); aplicarAparencia(); renderSeguro();
     await enviarAgora();     // sobe o resultado da junção
-  } catch (e) { mostrarErro(e); }
+    if (minha !== sessaoLogin) return;
+  } catch (e) {
+    if (minha !== sessaoLogin) return;
+    console.warn('[nuvem] junção falhou, tentando de novo em breve', e);
+    if (e?.code === 'permission-denied') nuvem.erro = ERROS['permission-denied'];
+    nuvem.status = 'aguardando'; atualizarUI();
+    timerJuncao = setTimeout(juntar, 15000);
+    return;
+  } finally { if (minha === sessaoLogin) juntando = false; }
+  escutar();
+}
 
+function escutar(){
   // mudanças vindas de outros aparelhos
   cancelar.push(F.onSnapshot(refPrincipal, { includeMetadataChanges: true }, s => {
     atualizarStatus(s.metadata);
@@ -200,6 +257,7 @@ async function conectar(u){
 
   cancelar.push(F.onSnapshot(colHistorico, { includeMetadataChanges: true }, s => {
     atualizarStatus(s.metadata);
+    if (s.metadata.fromCache) return;   // o cache pode estar incompleto: nunca remove registros por causa dele
     const novo = s.docs.map(d => d.data()).sort((a, b) => a.inicio - b.inicio);
     const mudou = novo.length !== db.historico.length || novo.some((h, i) => h.id !== db.historico[i]?.id);
     histSincronizado = new Set(s.docs.map(d => d.id));
@@ -220,7 +278,7 @@ function salvarLocal(){ window.__aplicandoRemoto = true; try { save(); } finally
 
 /* ---------- envio (chamado a cada save() do app) ---------- */
 window.nuvemSalvar = function(){
-  if (!nuvem.user || !refPrincipal) return;
+  if (!nuvem.user || !mesclado) return;   // antes da junção, fica só no aparelho
   sincronizarHistorico();
   clearTimeout(timerEnvio);
   timerEnvio = setTimeout(enviarPrincipal, 800);   // agrupa digitação rápida
@@ -241,7 +299,7 @@ function enviarPrincipal(){
   })).catch(mostrarErro);
 }
 async function enviarAgora(){
-  if (!nuvem.user || !refPrincipal) return;
+  if (!nuvem.user || !mesclado) return;
   clearTimeout(timerEnvio);
   sincronizarHistorico();
   // com cache offline o setDoc só resolve quando o servidor confirma; não esperar se estiver sem internet
@@ -250,5 +308,5 @@ async function enviarAgora(){
 }
 // ao sair do app, envia o que estiver pendente na hora
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timerEnvio) enviarAgora(); });
-window.addEventListener('online', () => atualizarUI());
+window.addEventListener('online', () => { atualizarUI(); juntar(); });
 window.addEventListener('offline', () => { if (nuvem.user) { nuvem.status = 'pendente'; atualizarUI(); } });
