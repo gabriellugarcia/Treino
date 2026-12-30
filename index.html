@@ -347,7 +347,8 @@ function apagarHistorico(){
 }
 function apagarTudo(){
   if(!confirm('Apagar TODOS os dados (treinos, histórico, treino em andamento e configurações)?' + (window.nuvem?.user ? ' Como você está conectado, os dados da nuvem também serão apagados.' : '') + ' Isso não pode ser desfeito.')) return;
-  db = { treinos:[], historico:[], sessao:null, config:{...CONFIG_PADRAO} }; save(); aplicarAparencia(); render();
+  removerTreinos(db.treinos.map(t=>t.id));
+  db = { treinos:[], historico:[], sessao:null, config:{...CONFIG_PADRAO}, excluidos:db.excluidos }; save(); aplicarAparencia(); render();
 }
 
 /* ================= CARDIO ================= */
@@ -446,6 +447,62 @@ function salvarSessaoCardio(){
   db.sessao=null; save(); fecharModal(); ui.mes=null; tab='historico'; render();
 }
 
+/* ================= PLANO PRONTO ================= */
+// [nome, tipo, séries, repetições]
+const PLANO = {
+  id:'hipertrofia-4x', nome:'Hipertrofia 4x na semana', resumo:'3 dias de superiores e 1 de pernas, com abdominal em todos.',
+  treinos: [
+    { nome:'Peito, ombro lateral e tríceps', dias:[1], ex:[
+      ['Supino inclinado com halteres','Peito',3,'6-10'], ['Supino reto','Peito',3,'8-12'], ['Crossover na polia','Peito',3,'12-15'],
+      ['Elevação lateral na polia','Ombros',3,'12-20'], ['Tríceps francês na polia (corda)','Tríceps',3,'10-15'],
+      ['Tríceps pulley','Tríceps',2,'10-15'], ['Abdominal na polia','Abdômen',3,'10-15'] ]},
+    { nome:'Pernas – hipertrofia', dias:[2], ex:[
+      ['Agachamento','Pernas',3,'6-10'], ['Stiff','Pernas',3,'8-10'], ['Leg press','Pernas',2,'10-12'],
+      ['Cadeira extensora','Pernas',3,'10-15'], ['Cadeira flexora','Pernas',3,'10-15'], ['Panturrilha em pé','Panturrilha',4,'8-15'],
+      ['Abdutora','Glúteos',2,'12-20'], ['Elevação de pernas','Abdômen',2,'10-15'] ]},
+    { nome:'Costas e bíceps – hipertrofia', dias:[3], ex:[
+      ['Barra fixa ou puxada neutra','Costas',3,'6-10'], ['Remada com peito apoiado','Costas',3,'8-12'], ['Remada unilateral na polia','Costas',2,'10-12'],
+      ['Crucifixo inverso','Ombros',3,'12-20'], ['Rosca inclinada','Bíceps',3,'8-12'], ['Rosca martelo','Bíceps',2,'10-12'],
+      ['Abdominal na polia','Abdômen',2,'10-15'] ]},
+    { nome:'Superiores completo', dias:[5], ex:[
+      ['Supino inclinado na máquina','Peito',3,'8-12'], ['Puxada alta','Costas',3,'10-12'], ['Remada baixa','Costas',3,'10-12'],
+      ['Voador','Peito',2,'12-15'], ['Elevação lateral','Ombros',3,'12-20'], ['Rosca scott','Bíceps',3,'10-12'],
+      ['Tríceps testa','Tríceps',3,'10-12'], ['Elevação de pernas','Abdômen',2,'10-15'] ]},
+  ],
+};
+const temPlano = () => db.treinos.some(t=>t.plano===PLANO.id);
+function planoHTML(){
+  if(temPlano()) return '';
+  return `<div class="card" style="margin-top:14px"><b>Plano pronto: ${PLANO.nome}</b>
+    <div class="muted" style="margin:2px 0 8px">${PLANO.resumo}</div>
+    <button class="block" onclick="verPlano()">Ver e adicionar</button></div>`;
+}
+function verPlano(){
+  const atuais = db.treinos.filter(t=>!ehCardio(t));
+  modal(`<h3>${PLANO.nome}</h3>
+    ${PLANO.treinos.map(t=>`<details style="margin:8px 0"><summary><b>${DIAS[t.dias[0]]}</b> · ${esc(t.nome)}</summary>
+      ${t.ex.map(e=>`<div class="hist-ex"><span>${esc(e[0])}</span><span class="muted" style="white-space:nowrap">${e[2]} × ${e[3]}</span></div>`).join('')}</details>`).join('')}
+    ${atuais.length ? `<p class="muted">Você tem ${atuais.length} treino(s) de musculação. O histórico e os cardios são mantidos nas duas opções.</p>
+      <button class="primary block" onclick="adicionarPlano(false)">Adicionar e manter os atuais</button><div style="height:8px"></div>
+      <button class="danger block" onclick="adicionarPlano(true)">Trocar: remover os atuais</button>`
+    : `<button class="primary block" onclick="adicionarPlano(false)">Adicionar treinos</button>`}
+    <button class="ghost block" onclick="fecharModal()">Voltar</button>`);
+}
+function adicionarPlano(trocar){
+  if(temPlano()){ fecharModal(); return render(); }
+  const atuais = db.treinos.filter(t=>!ehCardio(t));
+  if(trocar && !confirm(`Remover estes treinos e colocar o plano novo?\n\n${atuais.map(t=>'• '+t.nome).join('\n')}\n\nO histórico é mantido.`)) return;
+  if(trocar) removerTreinos(atuais.map(t=>t.id));
+  db.treinos = [...PLANO.treinos.map(t=>({ id:uid(), nome:t.nome, dias:[...t.dias], plano:PLANO.id,
+    exercicios:t.ex.map(([nome,tipo,series,reps])=>({ id:uid(), nome, tipo, series, reps })) })), ...db.treinos];
+  save(); fecharModal(); render();
+}
+// guarda os ids removidos para que outro aparelho não traga os treinos de volta ao sincronizar
+function removerTreinos(ids){
+  db.treinos = db.treinos.filter(t=>!ids.includes(t.id));
+  db.excluidos = [...new Set([...(db.excluidos||[]), ...ids])].slice(-300);
+}
+
 /* ================= MONTAR ================= */
 function renderMontar(){
   $('#title').textContent = 'Montar treino';
@@ -481,7 +538,7 @@ function renderMontar(){
   if(db.treinos.some(t=>!ehCardio(t))) h += `<div class="legenda"><span>Menos exercícios</span><i></i><span>Mais exercícios</span></div>
     <p class="muted" style="text-align:center">Frequência semanal: <b style="color:var(--text)">${freq}x por semana</b></p>`;
   h += `<button class="primary block" onclick="editarTreino()">+ Novo treino</button>
-    <div style="height:10px"></div><button class="block" onclick="novoCardio()">+ Novo cardio</button>`;
+    <div style="height:10px"></div><button class="block" onclick="novoCardio()">+ Novo cardio</button>` + planoHTML();
   $('#app').innerHTML = h;
 }
 
@@ -604,7 +661,7 @@ function salvarTreino(){
 }
 function excluirTreino(){
   if(!confirm('Excluir este treino? O histórico é mantido.')) return;
-  db.treinos = db.treinos.filter(x=>x.id!==rascunho.id); save(); render();
+  removerTreinos([rascunho.id]); save(); render();
 }
 
 /* ================= PRATICAR ================= */

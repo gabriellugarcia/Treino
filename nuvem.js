@@ -211,7 +211,10 @@ async function juntar(){
       const localMaisNovo = conhecido && (db.atualizadoEm || 0) > (r.atualizadoEm || 0);
       const [base, extra] = localMaisNovo ? [db.treinos, daNuvem] : [daNuvem, db.treinos];
       const ids = new Set(base.map(t => t.id));
-      db.treinos = [...base, ...extra.filter(t => !ids.has(t.id))];
+      // treinos excluídos em qualquer aparelho não voltam pela junção
+      const excluidos = new Set([...(db.excluidos || []), ...(r.excluidos || [])].filter(id => !ids.has(id)));
+      db.treinos = [...base, ...extra.filter(t => !ids.has(t.id) && !excluidos.has(t.id))];
+      db.excluidos = [...excluidos].slice(-300);
       if (!localMaisNovo) {
         db.config = { ...CONFIG_PADRAO, ...(r.config || {}) };
         db.sessao = db.sessao || r.sessao || null;
@@ -250,6 +253,7 @@ function escutar(){
     db.treinos = r.treinos || [];
     db.config = { ...CONFIG_PADRAO, ...(r.config || {}) };
     db.sessao = r.sessao ?? null;
+    db.excluidos = r.excluidos || [];
     db.atualizadoEm = r.atualizadoEm;
     if (db.sessao === null && typeof ui !== 'undefined') ui.exAberto = null;
     salvarLocal(); aplicarAparencia(); renderSeguro();
@@ -295,7 +299,7 @@ function sincronizarHistorico(){
 function enviarPrincipal(){
   timerEnvio = null;
   return F.setDoc(refPrincipal, limpo({
-    treinos: db.treinos, config: db.config, sessao: db.sessao, atualizadoEm: db.atualizadoEm || Date.now(),
+    treinos: db.treinos, config: db.config, sessao: db.sessao, excluidos: db.excluidos || [], atualizadoEm: db.atualizadoEm || Date.now(),
   })).catch(mostrarErro);
 }
 async function enviarAgora(){
