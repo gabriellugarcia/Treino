@@ -912,15 +912,16 @@ function renderHistorico(){
   if(!H.length){ $('#app').innerHTML = calendarioHTML() + `<div class="empty">Nenhum treino registrado ainda.</div>`; return; }
   const semana = Date.now()-7*864e5;
   const nSem = db.historico.filter(x=>x.inicio>=semana).length;
-  const media = Math.round(db.historico.reduce((a,x)=>a+x.duracao,0)/db.historico.length);
+  const comTempo = db.historico.filter(x=>x.duracao>0);   // registros incluídos depois podem não ter duração
+  const media = comTempo.length ? Math.round(comTempo.reduce((a,x)=>a+x.duracao,0)/comTempo.length) : 0;
   let h = calendarioHTML() + `<div class="grid3" style="margin-bottom:6px">
     <div class="card stat"><b>${db.historico.length}</b><span class="muted">Treinos</span></div>
     <div class="card stat"><b>${nSem}</b><span class="muted">Últ. 7 dias</span></div>
     <div class="card stat"><b>${fmt(media)}</b><span class="muted">Duração média</span></div></div>`;
   H.forEach(x=>{
     h += `<div class="card">
-      <div class="row"><div class="grow"><b>${ehCardio(x)?emojiCardio(x.atividade)+' ':''}${esc(x.treinoNome)}</b>${ehCardio(x)?`<div><span class="tag cardio">Cardio</span> ${[fmtDist(x),fmtRitmo(x)].filter(Boolean).join(' · ')}</div>`:''}<div class="muted">${fmtData(x.inicio)} · ${new Date(x.inicio).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</div></div>
-        <div style="text-align:right"><b>${fmt(x.duracao)}</b><div class="muted">duração</div></div></div>
+      <div class="row"><div class="grow"><b>${ehCardio(x)?emojiCardio(x.atividade)+' ':''}${esc(x.treinoNome)}</b>${ehCardio(x)?`<div><span class="tag cardio">Cardio</span> ${[fmtDist(x),fmtRitmo(x)].filter(Boolean).join(' · ')}</div>`:''}<div class="muted">${fmtData(x.inicio)}${x.semHora?'':` · ${new Date(x.inicio).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`}</div></div>
+        <div style="text-align:right"><b>${x.duracao?fmt(x.duracao):'—'}</b><div class="muted">duração</div></div></div>
       <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Detalhes</summary>
         ${x.exercicios.map(e=>`<div class="hist-ex"><span>${esc(e.nome)}</span><span class="muted">${
           e.series.filter(s=>s.feito).map(s=>`${s.peso||0}kg×${s.reps||0}`).join(' · ')||'—'}</span></div>`).join('')}
